@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Órbitas y Curvas Equipotenciales - 3 Cuerpos</title>
+    <!-- Google Fonts: Outfit & Space Grotesk para estética sci-fi premium -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Canvas de simulación que abarca toda la pantalla -->
+        <div id="canvas-container">
+            <canvas id="sim-canvas"></canvas>
+            <div id="canvas-overlay">
+                <!-- Leyenda dinámica de potencial en la parte izquierda flotante (HUD) -->
+                <div id="hud-legend" class="hud-legend-card">
+                    <h3 class="hud-legend-title">Leyenda de Potencial Gravitatorio (V<sub>P</sub>)</h3>
+                    <div id="dynamic-legend" class="legend-list">
+                        <!-- Rellenado dinámico en app.js -->
+                    </div>
+                    <div class="hud-legend-formula">
+                        V<sub>P</sub>(x,y) = &Sigma; <span class="frac"><span>G &bull; M<sub>i</sub></span><span class="bottom">r<sub>i</sub></span></span>
+                    </div>
+                    <p class="hud-theory-text">
+                        Las curvas continuas son <strong>líneas equipotenciales</strong> (misma energía). La gravedad es siempre <strong>perpendicular (ortogonal)</strong> a ellas.
+                    </p>
+                </div>
+                <!-- Indicador visual cuando se hace clic para lanzar una partícula -->
+                <div id="launch-vector-indicator" class="hidden"></div>
+                <!-- Notificación rápida flotante -->
+                <div id="toast" class="toast hidden">Masas cargadas correctamente</div>
+            </div>
+        </div>
+
+        <!-- Panel de control flotante (Glassmorphism) -->
+        <aside class="control-panel">
+            <header class="panel-header">
+                <div class="logo-area">
+                    <span class="icon">🪐</span>
+                    <h1>Orbit3D</h1>
+                </div>
+                <p class="subtitle">Simulador de Potencial Gravitatorio</p>
+            </header>
+
+            <div class="panel-scroll-area">
+                <!-- Sección 1: Ajustes Rápidos (Presets) -->
+                <section class="control-section">
+                    <h2><span class="sec-num">01</span> Configuraciones Rápidas</h2>
+                    <div class="preset-grid">
+                        <button class="btn btn-preset active" data-preset="whiteboard">
+                            <span class="btn-icon">📋</span> Pizarra Original
+                        </button>
+                        <button class="btn btn-preset" data-preset="lagrange">
+                            <span class="btn-icon">🔺</span> Puntos Lagrange
+                        </button>
+                        <button class="btn btn-preset" data-preset="chaotic">
+                            <span class="btn-icon">🌀</span> Danza Caótica
+                        </button>
+                        <button class="btn btn-preset" data-preset="binary_dance">
+                            <span class="btn-icon">☯️</span> Sistema Binario + 1
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Sección 2: Ajustes de Física -->
+                <section class="control-section">
+                    <h2><span class="sec-num">02</span> Ajustes de Física</h2>
+                    <div class="control-group">
+                        <label for="slider-g">Constante de Gravedad ($G$)</label>
+                        <div class="slider-container">
+                            <input type="range" id="slider-g" min="0.1" max="5" step="0.1" value="1.0">
+                            <span class="slider-value" id="val-g">1.0</span>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <label for="slider-dt">Velocidad del Tiempo ($dt$)</label>
+                        <div class="slider-container">
+                            <input type="range" id="slider-dt" min="0.01" max="0.1" step="0.01" value="0.03">
+                            <span class="slider-value" id="val-dt">0.03</span>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <label for="slider-m1" class="mass-label m1">Masa 1 ($M_1$ - Azul)</label>
+                        <div class="slider-container">
+                            <input type="range" id="slider-m1" min="10" max="1000" step="10" value="400">
+                            <span class="slider-value" id="val-m1">400</span>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <label for="slider-m2" class="mass-label m2">Masa 2 ($M_2$ - Verde)</label>
+                        <div class="slider-container">
+                            <input type="range" id="slider-m2" min="10" max="1000" step="10" value="300">
+                            <span class="slider-value" id="val-m2">300</span>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <label for="slider-m3" class="mass-label m3">Masa 3 ($M_3$ - Rojo)</label>
+                        <div class="slider-container">
+                            <input type="range" id="slider-m3" min="10" max="1000" step="10" value="200">
+                            <span class="slider-value" id="val-m3">200</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Sección 3: Visualización y Colores -->
+                <section class="control-section">
+                    <h2><span class="sec-num">03</span> Modo de Vista y Gráficos</h2>
+                    <div class="view-mode-selector">
+                        <button class="btn btn-view active" id="btn-view-2d">
+                            📐 Vista 2D Plano
+                        </button>
+                        <button class="btn btn-view" id="btn-view-3d">
+                            🔮 Pozo 3D Einstein
+                        </button>
+                    </div>
+                    <div class="toggle-group hidden" id="group-mouse-mode">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="chk-mouse-rotate" checked>
+                            <span class="slider-toggle"></span>
+                            <span class="toggle-text">Arrastrar rota la cámara</span>
+                        </label>
+                    </div>
+                    <div class="toggle-group" id="group-chk-discrete">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="chk-discrete" checked>
+                            <span class="slider-toggle"></span>
+                            <span class="toggle-text">Separar por colores (Contornos)</span>
+                        </label>
+                    </div>
+                    <div class="toggle-group">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="chk-vectors">
+                            <span class="slider-toggle"></span>
+                            <span class="toggle-text">Mostrar vectores de fuerza</span>
+                        </label>
+                    </div>
+                    <div class="toggle-group">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="chk-trails" checked>
+                            <span class="slider-toggle"></span>
+                            <span class="toggle-text">Historial de órbitas</span>
+                        </label>
+                    </div>
+                    <div class="control-group" id="group-resolution">
+                        <label for="slider-resolution">Resolución del Campo</label>
+                        <div class="slider-container">
+                            <input type="range" id="slider-resolution" min="1" max="4" step="1" value="2">
+                            <span class="slider-value" id="val-resolution">Media</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Sección 4: Paleta de Colores -->
+                <section class="control-section">
+                    <h2><span class="sec-num">04</span> Paletas Estéticas</h2>
+                    <div class="palette-grid">
+                        <button class="btn-palette active" data-palette="cosmos">
+                            <div class="palette-preview cosmos"></div>
+                            <span>Cosmos</span>
+                        </button>
+                        <button class="btn-palette" data-palette="cyberpunk">
+                            <div class="palette-preview cyberpunk"></div>
+                            <span>Cyberpunk</span>
+                        </button>
+                        <button class="btn-palette" data-palette="magma">
+                            <div class="palette-preview magma"></div>
+                            <span>Magma</span>
+                        </button>
+                        <button class="btn-palette" data-palette="whiteboard">
+                            <div class="palette-preview whiteboard"></div>
+                            <span>Pizarra</span>
+                        </button>
+                        <button class="btn-palette" data-palette="neon">
+                            <div class="palette-preview neon"></div>
+                            <span>Esmeralda</span>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Sección 5: Gestión de Simulación -->
+                <section class="control-section">
+                    <h2><span class="sec-num">05</span> Gestión de Simulación</h2>
+                    <div class="action-buttons">
+                        <button id="btn-clear-particles" class="btn btn-danger">
+                            🗑️ Limpiar Partículas
+                        </button>
+                        <button id="btn-reset-bodies" class="btn btn-secondary">
+                            🔄 Reajustar Masas
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Panel de ayuda al pie -->
+            <footer class="panel-footer">
+                <p class="instructions-title">💡 ¿Cómo jugar?</p>
+                <ul>
+                    <li>Arrastra las masas grandes con el mouse/dedo para moverlas.</li>
+                    <li>Haz clic y arrastra en el espacio vacío para lanzar una órbita (estilo honda).</li>
+                </ul>
+            </footer>
+        </aside>
+    </div>
+
+    <!-- Scripts de la aplicación -->
+    <script src="physics.js"></script>
+    <script src="renderer.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
